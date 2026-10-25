@@ -1,0 +1,140 @@
+TAP version 13
+# (node:32244) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: real client scripts share an account, admin changes and a server-issued certificate
+ok 1 - real client scripts share an account, admin changes and a server-issued certificate
+  ---
+  duration_ms: 458.9058
+  type: 'test'
+  ...
+# Subtest: failed exam submission retains the answers and allows one safe retry
+ok 2 - failed exam submission retains the answers and allows one safe retry
+  ---
+  duration_ms: 158.8146
+  type: 'test'
+  ...
+# Subtest: certificate grade boundaries, adjustable fields and PDF structure
+ok 3 - certificate grade boundaries, adjustable fields and PDF structure
+  ---
+  duration_ms: 87.0232
+  type: 'test'
+  ...
+# Subtest: overview counts distinct students per course and exposes article deletion workflow
+ok 4 - overview counts distinct students per course and exposes article deletion workflow
+  ---
+  duration_ms: 178.1154
+  type: 'test'
+  ...
+# (node:22712) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: article view deduplication, priority, comment limits, one image and moderation
+ok 5 - article view deduplication, priority, comment limits, one image and moderation
+  ---
+  duration_ms: 294.9919
+  type: 'test'
+  ...
+# Subtest: one editable star rating per student, public averages and protected rating actions
+ok 6 - one editable star rating per student, public averages and protected rating actions
+  ---
+  duration_ms: 330.8673
+  type: 'test'
+  ...
+# Subtest: author deletion request stays private and published until administrator approval
+ok 7 - author deletion request stays private and published until administrator approval
+  ---
+  duration_ms: 319.9158
+  type: 'test'
+  ...
+# (node:9044) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: launch cohort: 8 students, 24 complete courses, 24 unique certificates, restart and backup restore
+ok 8 - launch cohort: 8 students, 24 complete courses, 24 unique certificates, restart and backup restore
+  ---
+  duration_ms: 1682.8177
+  type: 'test'
+  ...
+# Subtest: invalid JSON shapes are rejected without internal errors
+ok 9 - invalid JSON shapes are rejected without internal errors
+  ---
+  duration_ms: 50.0744
+  type: 'test'
+  ...
+# Subtest: sessions, foreign exam ownership, logout and rejected articles
+ok 10 - sessions, foreign exam ownership, logout and rejected articles
+  ---
+  duration_ms: 226.5397
+  type: 'test'
+  ...
+# (node:21984) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: SQLite records survive closing and reopening the server
+ok 11 - SQLite records survive closing and reopening the server
+  ---
+  duration_ms: 310.4752
+  type: 'test'
+  ...
+# (node:32212) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: one account on two clients, server marking, prerequisites and durable real certificates
+ok 12 - one account on two clients, server marking, prerequisites and durable real certificates
+  ---
+  duration_ms: 339.6539
+  type: 'test'
+  ...
+# Subtest: test certificate consumed once across clients, real certificate unaffected
+ok 13 - test certificate consumed once across clients, real certificate unaffected
+  ---
+  duration_ms: 154.0721
+  type: 'test'
+  ...
+# Subtest: admin updates shared content, hides courses, cannot reuse prefixes, revision conflicts and CSRF
+ok 14 - admin updates shared content, hides courses, cannot reuse prefixes, revision conflicts and CSRF
+  ---
+  duration_ms: 142.3768
+  type: 'test'
+  ...
+# Subtest: article review and visibility synchronized without leaking writer email
+ok 15 - article review and visibility synchronized without leaking writer email
+  ---
+  duration_ms: 272.4843
+  type: 'test'
+  ...
+# Subtest: expired exams cannot grant a certificate and answers stay server-side
+ok 16 - expired exams cannot grant a certificate and answers stay server-side
+  ---
+  duration_ms: 128.1102
+  type: 'test'
+  ...
+# Subtest: certificate format uses course prefix, issue year and durable global six-digit sequence
+ok 17 - certificate format uses course prefix, issue year and durable global six-digit sequence
+  ---
+  duration_ms: 297.3473
+  type: 'test'
+  ...
+# Subtest: renaming sections keeps earned prerequisites and article categories
+ok 18 - renaming sections keeps earned prerequisites and article categories
+  ---
+  duration_ms: 163.1382
+  type: 'test'
+  ...
+# Subtest: admin content lifecycle preserves long lessons, progress by lesson identity, and certificates after course deletion
+ok 19 - admin content lifecycle preserves long lessons, progress by lesson identity, and certificates after course deletion
+  ---
+  duration_ms: 167.2261
+  type: 'test'
+  ...
+# Subtest: final exam draws the configured number without duplication on each new attempt
+ok 20 - final exam draws the configured number without duplication on each new attempt
+  ---
+  duration_ms: 179.9123
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2156.8347

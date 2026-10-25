@@ -8,7 +8,7 @@ const publicUrl=process.env.PUBLIC_URL||`http://localhost:${port}`;
 if(process.env.NODE_ENV==='production'&&!publicUrl.startsWith('https://'))throw new Error('Production requires PUBLIC_URL=https://your-domain');
 const application=createAcademy({databasePath:process.env.DATABASE_PATH||'data/academy.sqlite',adminPassword:process.env.ADMIN_PASSWORD,publicUrl});
 const root=path.resolve(fileURLToPath(new URL('./public/',import.meta.url)));
-const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.json':'application/json','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8'};
+const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.pdf':'application/pdf','.json':'application/json','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8'};
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,publicUrl);
   try{

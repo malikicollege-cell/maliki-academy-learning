@@ -1,0 +1,5 @@
+# Example for Caddy installed on the host, with Docker app bound to 127.0.0.1:3000.
+# Replace the hostname with your own domain and point its DNS to the server first.
+your-academy-domain.example {
+    reverse_proxy 127.0.0.1:3000
+}

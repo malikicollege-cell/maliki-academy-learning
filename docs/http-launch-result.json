@@ -1,0 +1,7 @@
+{
+  "requests": 100,
+  "batchConcurrency": 20,
+  "errors": 0,
+  "p95Milliseconds": 12,
+  "note": "Local development server only; not a production capacity measurement."
+}
