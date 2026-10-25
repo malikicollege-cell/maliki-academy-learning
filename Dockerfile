@@ -5,6 +5,5 @@ COPY --chown=node:node public ./public
 RUN mkdir -p /data && chown node:node /data
 USER node
 ENV NODE_ENV=production DATABASE_PATH=/data/academy.sqlite PORT=3000
-VOLUME ["/data"]
 EXPOSE 3000
 CMD ["node", "server.mjs"]
