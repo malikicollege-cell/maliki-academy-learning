@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createAcademy} from '../backend.mjs';
+import {createAcademy} from './helpers.mjs';
 const origin='https://launch.example',password='Launch-Simulation-Only-Password';
 function client(getApp,ip){const cookies=new Map();let csrf='';return {async call(path,data,method=data===undefined?'GET':'POST'){const r=await getApp().handle(new Request(origin+'/api'+path,{method,headers:{origin,'content-type':'application/json','x-academy-client-ip':ip,cookie:[...cookies].map(([k,v])=>k+'='+v).join('; '),...(csrf?{'x-csrf-token':csrf}:{})},...(method==='GET'?{}:{body:JSON.stringify(data)})}));for(const cookie of r.headers.getSetCookie()){const [key,...value]=cookie.split(';')[0].split('=');cookies.set(key,value.join('='))}const body=await r.json();if(body.csrf)csrf=body.csrf;return {status:r.status,body}}}}
 const seed=JSON.parse(readFileSync(new URL('../seed.json',import.meta.url)));

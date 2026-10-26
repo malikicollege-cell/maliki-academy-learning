@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createAcademy} from '../backend.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {createAcademy} from './helpers.mjs';
 const origin='https://accounts.example',adminPassword='Accounts-Admin-Test-Password',studentPassword='Student-Password-12';
 function client(app,ip='client'){const cookies=new Map();let csrf='';return {async call(path,data,options={}){const method=options.method||(data===undefined?'GET':'POST');const response=await app.handle(new Request(origin+'/api'+path,{method,headers:{origin,'content-type':'application/json',cookie:[...cookies].map(([k,v])=>k+'='+v).join('; '),'x-academy-client-ip':ip,...(csrf?{'x-csrf-token':csrf}:{}),...options.headers},...(method==='GET'?{}:{body:JSON.stringify(data||{})})}));for(const cookie of response.headers.getSetCookie()){const [k,...v]=cookie.split(';')[0].split('=');cookies.set(k,v.join('='))}const body=await response.json();if(body.csrf)csrf=body.csrf;return {status:response.status,body}}}}
 const appFor=()=>createAcademy({databasePath:':memory:',adminPassword,publicUrl:origin});
