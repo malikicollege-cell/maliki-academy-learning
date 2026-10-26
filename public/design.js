@@ -1,0 +1,1 @@
+function enhanceDesign(){const route=(location.hash.slice(1)||'home').split('/')[0],active=route==='course'?'courses':route==='article'?'articles':route;document.querySelectorAll('.site-nav a').forEach(link=>{if(link.getAttribute('href')==='#'+active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')})}
