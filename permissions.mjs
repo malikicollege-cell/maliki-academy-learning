@@ -1,7 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 export function installPermissions({database,content,state,openSession,cookie,passwordHash,passwordMatches,rate}){
  const get=(sql,...a)=>database.prepare(sql).get(...a),all=(sql,...a)=>database.prepare(sql).all(...a),run=(sql,...a)=>database.prepare(sql).run(...a),fail=(s,m)=>{throw Object.assign(new Error(m),{status:s})},json=(d,s=200,h={})=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...h}}),hash=s=>createHash('sha256').update(s).digest('hex');
- database.exec(`CREATE TABLE IF NOT EXISTS staff_accounts(user_id TEXT PRIMARY KEY REFERENCES users(id),login_name TEXT UNIQUE NOT NULL,permissions TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);CREATE TABLE IF NOT EXISTS course_owners(course_id INTEGER PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id));CREATE TABLE IF NOT EXISTS course_certificates(course_id INTEGER PRIMARY KEY,data TEXT NOT NULL,version TEXT NOT NULL);CREATE TABLE IF NOT EXISTS certificate_versions(version TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS staff_messages(id TEXT PRIMARY KEY,sender_id TEXT NOT NULL REFERENCES users(id),payload TEXT NOT NULL,created INTEGER NOT NULL);`);
+ database.exec(`CREATE TABLE IF NOT EXISTS staff_accounts(user_id TEXT PRIMARY KEY REFERENCES users(id),login_name TEXT UNIQUE NOT NULL,permissions TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);CREATE TABLE IF NOT EXISTS course_owners(course_id INTEGER PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id));CREATE TABLE IF NOT EXISTS course_certificates(course_id INTEGER PRIMARY KEY,data TEXT NOT NULL,version TEXT NOT NULL);CREATE TABLE IF NOT EXISTS certificate_versions(version TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS staff_messages(id TEXT PRIMARY KEY,sender_id TEXT NOT NULL REFERENCES users(id),payload TEXT NOT NULL,created INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS course_messages(id TEXT PRIMARY KEY,course_id INTEGER NOT NULL,sender_id TEXT NOT NULL REFERENCES users(id),payload TEXT NOT NULL,created INTEGER NOT NULL);`);
  const superAdmin=s=>s?.user.role==='admin',manager=s=>['admin','staff'].includes(s?.user.role),requireSuper=s=>{if(!superAdmin(s))fail(403,'هذه العملية للإدارة الرئيسية فقط.')},staff=id=>get('SELECT * FROM staff_accounts WHERE user_id=?',id),rights=s=>s?.user.role==='staff'?JSON.parse(staff(s.user.id)?.permissions||'{}'):{};
  const allowed=s=>superAdmin(s)?content().courses.map(c=>c.id):s?.user.role==='staff'&&staff(s.user.id)?.enabled?[...new Set([...(rights(s).courseIds||[]),...all('SELECT course_id FROM course_owners WHERE user_id=?',s.user.id).map(r=>r.course_id)])].filter(id=>content().courses.some(c=>c.id===id)):[];
  function requireManager(s){if(!manager(s)||s.user.role==='staff'&&!staff(s.user.id)?.enabled)fail(403,'سجّل الدخول بحساب إدارة مفعل.')}
@@ -33,6 +33,31 @@ export function installPermissions({database,content,state,openSession,cookie,pa
     return json({ok:true,accounts:accountList()});
    }
    if(!['POST','PUT'].includes(method))fail(405,'طريقة غير مدعومة.');const name=normalizeName(body.name);if(name.length>120||!/^[\p{L}\p{M}]+ [\p{L}\p{M}]+$/u.test(name))fail(400,'أدخل اسماً من مقطعين، مثل أحمد محمد.');const old=body.id?get("SELECT u.id FROM users u JOIN staff_accounts s ON s.user_id=u.id WHERE u.id=? AND u.role='staff'",String(body.id)):null;if(body.id&&!old)fail(404,'حساب الإدارة غير موجود.');if(!old&&!validPassword(body.password)||body.password&&!validPassword(body.password))fail(400,'كلمة المرور من 12 إلى 256 حرفاً.');const source=body.permissions;if(!source||typeof source!=='object'||Array.isArray(source)||Object.keys(source).some(k=>!['createCourses','deleteOwnCourses','reviewArticles','courseIds'].includes(k)))fail(400,'صلاحيات غير صالحة.');for(const k of ['createCourses','deleteOwnCourses','reviewArticles'])if(typeof source[k]!=='boolean')fail(400,'أكمل خيارات الصلاحيات.');if(!Array.isArray(source.courseIds)||source.courseIds.length>650||source.courseIds.some(id=>!Number.isSafeInteger(id)||!content().courses.some(c=>c.id===id)))fail(400,'اختر دورات موجودة.');if(body.enabled!==undefined&&typeof body.enabled!=='boolean')fail(400,'حالة الحساب غير صالحة.');const permissions={...source,courseIds:[...new Set(source.courseIds)]},login=name.toLocaleLowerCase('ar'),duplicate=get('SELECT user_id FROM staff_accounts WHERE login_name=?',login);if(duplicate&&duplicate.user_id!==old?.id)fail(409,'الاسم مستخدم لحساب آخر.');const id=old?.id||randomUUID();if(old){run('UPDATE users SET name=? WHERE id=?',name,id);if(body.password)run('UPDATE users SET password_hash=? WHERE id=?',passwordHash(body.password),id);run('UPDATE staff_accounts SET login_name=?,permissions=?,enabled=? WHERE user_id=?',login,JSON.stringify(permissions),body.enabled===false?0:1,id);run('DELETE FROM sessions WHERE user_id=?',id)}else{run('INSERT INTO users VALUES (?,?,?,?,?,?)',id,'staff+'+id+'@academy.internal',name,passwordHash(body.password),'staff',new Date().toISOString());run('INSERT INTO staff_accounts VALUES (?,?,?,?)',id,login,JSON.stringify(permissions),body.enabled===false?0:1)}return json({ok:true,accounts:accountList()});
+  }
+  if(path==='/api/admin/course-message'){
+   if(method==='GET'){
+    const courseId=Number(new URL(request.url).searchParams.get('courseId'));
+    if(!Number.isSafeInteger(courseId)||!content().courses.some(c=>c.id===courseId))fail(400,'اختر دورة صحيحة.');
+    requireCourse(session,courseId);
+    const course=content().courses.find(c=>c.id===courseId);
+    const students=all("SELECT u.id,u.name FROM progress p JOIN users u ON u.id=p.user_id WHERE p.course_id=? AND u.role='student' ORDER BY u.name,u.id",courseId);
+    return json({courseId,courseTitle:course.title,students});
+   }
+   requireManager(session);
+   if(method!=='POST')fail(405,'طريقة غير مدعومة.');
+   const courseId=Number(body.courseId);
+   if(!Number.isSafeInteger(courseId)||!content().courses.some(c=>c.id===courseId))fail(400,'اختر دورة صحيحة.');
+   requireCourse(session,courseId);
+   if(typeof body.requestId!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.requestId))fail(400,'معرف الرسالة غير صالح. افتح نموذج الإرسال من جديد.');
+   if(typeof body.title!=='string'||!body.title.trim()||body.title.trim().length>160||typeof body.message!=='string'||!body.message.trim()||body.message.trim().length>4000)fail(400,'العنوان مطلوب حتى 160 حرفاً، والرسالة حتى 4000 حرف.');
+   if(!Array.isArray(body.recipientIds)||!body.recipientIds.length||body.recipientIds.length>650||body.recipientIds.some(id=>typeof id!=='string'||!id||id.length>100))fail(400,'اختر طالباً واحداً على الأقل، وحتى 650 طالباً.');
+   const recipients=[...new Set(body.recipientIds)].sort(),title=body.title.trim(),message=body.message.trim(),payload=JSON.stringify({courseId,recipients,title,message}),existing=get('SELECT sender_id,payload,course_id FROM course_messages WHERE id=?',body.requestId);
+   if(existing){if(existing.sender_id!==session.user.id||existing.payload!==payload||existing.course_id!==courseId)fail(409,'معرف الرسالة مستخدم لمحتوى آخر. افتح رسالة جديدة.');return json({ok:true,delivered:recipients.length,requestId:body.requestId})}
+   for(const id of recipients)if(!get("SELECT u.id FROM progress p JOIN users u ON u.id=p.user_id WHERE p.course_id=? AND u.id=? AND u.role='student'",courseId,id))fail(409,'تغيرت قائمة الطلاب أو يوجد طالب غير ملتحق بهذه الدورة. حدّث القائمة قبل الإرسال.');
+   const created=Date.now();
+   run('INSERT INTO course_messages VALUES (?,?,?,?,?)',body.requestId,courseId,session.user.id,payload,created);
+   for(const id of recipients)run('INSERT INTO notifications(recipient_id,event_key,kind,entity_id,title,message,created) VALUES (?,?,?,?,?,?,?)',id,'course-message:'+body.requestId,'course-message',body.requestId,title,message,created);
+   return json({ok:true,delivered:recipients.length,requestId:body.requestId});
   }
   if(path==='/api/admin/staff-message'){
    requireSuper(session);if(method!=='POST')fail(405,'طريقة غير مدعومة.');
