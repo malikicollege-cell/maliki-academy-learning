@@ -48,12 +48,13 @@ async function saveLesson(e,id,i){
 }
 async function openLessonBook(id,index,bookId=null){
  const lesson=db.courses.find(c=>c.id===id)?.lessons[index];if(!lesson&&!bookId)return;
- modal('<h2>كتاب الدرس</h2><div id="bookStatus" role="status">جارٍ فتح الكتاب…</div><div class="actions"><button id="bookPrev">الصفحة السابقة</button><span id="bookPage"></span><button id="bookNext">الصفحة التالية</button></div><div style="overflow:auto;max-height:70vh;background:#ecebe6;text-align:center"><canvas id="bookCanvas" aria-label="صفحة الكتاب" style="max-width:100%;height:auto"></canvas></div>');
- try{const pdfjs=await import('./vendor/pdfjs/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',location.href.split('#')[0]).href;
- const task=pdfjs.getDocument({url:bookId?'/api/course-book?courseId='+id+'&bookId='+encodeURIComponent(bookId):'/api/lesson-pdf?courseId='+id+'&lessonUid='+encodeURIComponent(lesson.uid),cMapUrl:'/vendor/pdfjs/cmaps/',cMapPacked:true,standardFontDataUrl:'/vendor/pdfjs/standard_fonts/',isEvalSupported:false});const pdf=await task.promise;const canvas=document.getElementById('bookCanvas');let page=1,busy=false;
- async function draw(){if(busy||!canvas.isConnected)return;busy=true;const prev=document.getElementById('bookPrev'),next=document.getElementById('bookNext');prev.disabled=next.disabled=true;try{const p=await pdf.getPage(page),viewport=p.getViewport({scale:1.5});canvas.width=viewport.width;canvas.height=viewport.height;await p.render({canvasContext:canvas.getContext('2d'),viewport}).promise;document.getElementById('bookPage').textContent=page+' / '+pdf.numPages;document.getElementById('bookStatus').textContent='';}finally{busy=false;prev.disabled=page===1;next.disabled=page===pdf.numPages;}}
- document.getElementById('bookPrev').onclick=()=>{if(!busy&&page>1){page--;draw().catch(err=>toast(err.message));}};document.getElementById('bookNext').onclick=()=>{if(!busy&&page<pdf.numPages){page++;draw().catch(err=>toast(err.message));}};document.getElementById('modal').addEventListener('close',()=>task.destroy(),{once:true});await draw();
- }catch(err){const status=document.getElementById('bookStatus');if(status)status.textContent='تعذر فتح الكتاب: '+err.message;}
+ const params=new URLSearchParams({courseId:String(id)});let pdfUrl;
+ if(bookId){params.set('bookId',String(bookId));pdfUrl='/api/course-book?'+params.toString();}
+ else{params.set('lessonUid',String(lesson.uid));pdfUrl='/api/lesson-pdf?'+params.toString();}
+ modal('<h2>كتاب الدرس</h2><p class="hint">يعرض الكتاب باستخدام قارئ PDF المدمج في المتصفح للمحافظة على تشكيل الحروف العربية والخطوط المضمّنة في الملف.</p><p><a id="bookOpenExternal" target="_blank" rel="noopener noreferrer">فتح الكتاب في نافذة مستقلة</a></p><iframe id="bookFrame" title="عارض كتاب PDF" style="display:block;width:100%;height:72vh;min-height:420px;border:0;background:#fff;border-radius:10px" loading="eager"></iframe>');
+ const frame=document.getElementById('bookFrame'),link=document.getElementById('bookOpenExternal');
+ if(!frame||!link)return;
+ frame.src=pdfUrl;link.href=pdfUrl;
 }
 
 async function uploadCourseBooks(e,id){e.preventDefault();const f=e.target,button=f.querySelector('button'),files=Array.from(f.elements.namedItem('books').files);if(button.disabled)return;
