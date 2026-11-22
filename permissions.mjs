@@ -67,12 +67,16 @@ export function installPermissions({database,content,state,openSession,cookie,pa
    if(method!=='POST')fail(405,'طريقة غير مدعومة.');
    if(typeof body.id!=='string'||!body.id||body.id.length>100)fail(400,'حدد رسالة الطالب.');
    if(typeof body.reply!=='string'||!body.reply.trim()||body.reply.trim().length>4000)fail(400,'اكتب الرد بحد أقصى 4000 حرف.');
-   const item=get('SELECT id,student_id,title FROM student_admin_messages WHERE id=?',body.id);
-   if(!item)fail(404,'رسالة الطالب غير موجودة.');
+   let item=get('SELECT id,student_id,title FROM student_admin_messages WHERE id=?',String(body.id||'').trim());
+   // Fallback to immutable message details when the browser submits an outdated or mismatched ID.
+   if(!item&&typeof body.studentId==='string'&&Number.isSafeInteger(Number(body.created))&&typeof body.title==='string'&&typeof body.message==='string'){
+    item=get('SELECT id,student_id,title FROM student_admin_messages WHERE student_id=? AND created=? AND title=? AND message=? ORDER BY id LIMIT 1',body.studentId,Number(body.created),body.title,body.message);
+   }
+   if(!item)fail(404,'تعذر مطابقة الرسالة الواردة. حدّث صندوق الرسائل ثم أعد المحاولة.');
    const reply=body.reply.trim(),repliedAt=Date.now();
-   run('UPDATE student_admin_messages SET reply=?,replied_at=?,replied_by=? WHERE id=?',reply,repliedAt,session.user.id,body.id);
-   run('INSERT INTO notifications(recipient_id,event_key,kind,entity_id,title,message,created) VALUES (?,?,?,?,?,?,?)',item.student_id,'student-admin-reply:'+body.id+':'+repliedAt,'student-admin-reply',body.id,'رد إدارة الأكاديمية: '+item.title,reply,repliedAt);
-   return json({ok:true,repliedAt});
+   run('UPDATE student_admin_messages SET reply=?,replied_at=?,replied_by=? WHERE id=?',reply,repliedAt,session.user.id,item.id);
+   run('INSERT INTO notifications(recipient_id,event_key,kind,entity_id,title,message,created) VALUES (?,?,?,?,?,?,?)',item.student_id,'student-admin-reply:'+item.id+':'+repliedAt,'student-admin-reply',item.id,'رد إدارة الأكاديمية: '+item.title,reply,repliedAt);
+   return json({ok:true,repliedAt,messageId:item.id});
   }
   if(path==='/api/admin/student-message-read'){
    requireSuper(session);
