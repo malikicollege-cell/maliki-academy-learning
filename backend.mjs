@@ -143,12 +143,13 @@ export function createAcademy({databasePath='data/academy.sqlite',adminPassword,
     if(method==='GET'&&path==='/api/health')return json({ok:true});
     if(method==='GET'&&path==='/api/notifications')return notificationCenter.handle({path,method,session,request});
     if(method==='GET'&&['/api/admin/student-index','/api/admin/comments'].includes(path))return accounts.handle({path,method,body:{},session,ip,request});
+    if(method==='GET'&&['/api/admin/student-messages','/api/student/admin-messages'].includes(path))return access.handle({path,method,session,request,ip});
     if(!['POST','PUT','DELETE'].includes(method))fail(405,'طريقة غير مدعومة.');
     const origin=request.headers.get('origin');if(origin&&origin!==new URL(publicUrl).origin)fail(403,'مصدر الطلب غير مسموح.');
     if(!(request.headers.get('content-type')||'').startsWith('application/json'))fail(415,'يلزم إرسال JSON.');
     const raw=await request.text();if(Buffer.byteLength(raw)>LIMIT)fail(413,'حجم الطلب كبير.');let body;try{body=raw?parse(raw):{}}catch{fail(400,'JSON غير صالح.')}if(!body||typeof body!=='object'||Array.isArray(body))fail(400,'يلزم إرسال كائن بيانات صالح.');
     const openPaths=['/api/login','/api/register','/api/admin/login','/api/staff/login','/api/verify','/api/visit','/api/courses/view','/api/articles/view','/api/comments','/api/recovery/request','/api/recovery/reset'];if(!openPaths.includes(path)&&session&&request.headers.get('x-csrf-token')!==session.csrf)fail(403,'انتهى رمز الجلسة. أعد تحميل الصفحة.');
-    if(['/api/staff/login','/api/admin/staff','/api/admin/staff-message','/api/admin/course-message','/api/student/admin-message','/api/admin/student-message','/api/admin/student-message-read','/api/admin/course-certificate'].includes(path))return atomic(()=>access.handle({path,method,body,session,request,ip}));
+    if(['/api/staff/login','/api/admin/staff','/api/admin/staff-message','/api/admin/course-message','/api/student/admin-message','/api/admin/student-message','/api/admin/student-message-read','/api/admin/student-message-reply','/api/admin/course-certificate'].includes(path))return atomic(()=>access.handle({path,method,body,session,request,ip}));
     const notificationResult=notificationCenter.handle({path,method,session,request,body});if(notificationResult)return notificationResult;
     const accountResult=accounts.handle({path,method,body,session,ip,request});if(accountResult)return accountResult;
     if(path==='/api/courses/view'){
