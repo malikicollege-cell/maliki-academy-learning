@@ -52,7 +52,7 @@ export function installPermissions({database,content,state,openSession,cookie,pa
     if(!bytes.length||bytes.length>2*1024*1024||bytes.toString('base64')!==match[2])fail(413,'يجب ألا يتجاوز حجم الصورة الواحدة 2 ميغابايت.');
     const valid=match[1]==='png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):match[1]==='jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP';
     if(!valid)fail(400,'محتوى الصورة لا يطابق نوع الملف.');
-    return {name:text(item.name,120).replace(/[\\/]/g,'_')||'صورة مرفقة',mime:'image/'+(match[1]==='jpeg'?'jpeg':match[1]),data:item.data};
+    return {name:String(item.name??'').slice(0,120).replace(/[\\/]/g,'_')||'صورة مرفقة',mime:'image/'+(match[1]==='jpeg'?'jpeg':match[1]),data:item.data};
    });
    if(attachmentBytes>5*1024*1024)fail(413,'إجمالي الصور المرفقة لا يتجاوز 5 ميغابايت.');
    if(!body.message.trim()&&!validAttachments.length)fail(400,'اكتب نص الرسالة أو أرفق صورة واحدة على الأقل.');
