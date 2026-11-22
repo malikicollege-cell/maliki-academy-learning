@@ -1,9 +1,10 @@
 import {randomUUID,createHash} from 'node:crypto';
 export function installPermissions({database,content,state,openSession,cookie,passwordHash,passwordMatches,rate}){
  const get=(sql,...a)=>database.prepare(sql).get(...a),all=(sql,...a)=>database.prepare(sql).all(...a),run=(sql,...a)=>database.prepare(sql).run(...a),fail=(s,m)=>{throw Object.assign(new Error(m),{status:s})},json=(d,s=200,h={})=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...h}}),hash=s=>createHash('sha256').update(s).digest('hex');
- database.exec(`CREATE TABLE IF NOT EXISTS staff_accounts(user_id TEXT PRIMARY KEY REFERENCES users(id),login_name TEXT UNIQUE NOT NULL,permissions TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);CREATE TABLE IF NOT EXISTS course_owners(course_id INTEGER PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id));CREATE TABLE IF NOT EXISTS course_certificates(course_id INTEGER PRIMARY KEY,data TEXT NOT NULL,version TEXT NOT NULL);CREATE TABLE IF NOT EXISTS certificate_versions(version TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS staff_messages(id TEXT PRIMARY KEY,sender_id TEXT NOT NULL REFERENCES users(id),payload TEXT NOT NULL,created INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS course_messages(id TEXT PRIMARY KEY,course_id INTEGER NOT NULL,sender_id TEXT NOT NULL REFERENCES users(id),payload TEXT NOT NULL,created INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS student_admin_messages(id TEXT PRIMARY KEY,student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,message TEXT NOT NULL,created INTEGER NOT NULL,read_at INTEGER,attachment TEXT,reply TEXT,replied_at INTEGER,replied_by TEXT);CREATE TABLE IF NOT EXISTS admin_student_messages(id TEXT PRIMARY KEY,sender_id TEXT NOT NULL REFERENCES users(id),student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,message TEXT NOT NULL,created INTEGER NOT NULL);`);
+ database.exec(`CREATE TABLE IF NOT EXISTS staff_accounts(user_id TEXT PRIMARY KEY REFERENCES users(id),login_name TEXT UNIQUE NOT NULL,permissions TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);CREATE TABLE IF NOT EXISTS course_owners(course_id INTEGER PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id));CREATE TABLE IF NOT EXISTS course_certificates(course_id INTEGER PRIMARY KEY,data TEXT NOT NULL,version TEXT NOT NULL);CREATE TABLE IF NOT EXISTS certificate_versions(version TEXT PRIMARY KEY,data TEXT NOT NULL);CREATE TABLE IF NOT EXISTS staff_messages(id TEXT PRIMARY KEY,sender_id TEXT NOT NULL REFERENCES users(id),payload TEXT NOT NULL,created INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS course_messages(id TEXT PRIMARY KEY,course_id INTEGER NOT NULL,sender_id TEXT NOT NULL REFERENCES users(id),payload TEXT NOT NULL,created INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS student_admin_messages(id TEXT PRIMARY KEY,student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,message TEXT NOT NULL,created INTEGER NOT NULL,read_at INTEGER,attachment TEXT,reply TEXT,replied_at INTEGER,replied_by TEXT);CREATE TABLE IF NOT EXISTS admin_student_messages(id TEXT PRIMARY KEY,sender_id TEXT NOT NULL REFERENCES users(id),student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,message TEXT NOT NULL,created INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS student_admin_message_replies(id TEXT PRIMARY KEY,message_id TEXT NOT NULL REFERENCES student_admin_messages(id) ON DELETE CASCADE,sender_id TEXT,sender_role TEXT NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL);CREATE INDEX IF NOT EXISTS idx_student_admin_replies_message ON student_admin_message_replies(message_id,created,id);`);
  try{database.exec('ALTER TABLE student_admin_messages ADD COLUMN attachment TEXT')}catch(error){if(!/duplicate column name/i.test(String(error.message)))throw error}
  for(const [column,type] of [['reply','TEXT'],['replied_at','INTEGER'],['replied_by','TEXT']]){try{database.exec('ALTER TABLE student_admin_messages ADD COLUMN '+column+' '+type)}catch(error){if(!/duplicate column name/i.test(String(error.message)))throw error}}
+ database.exec("INSERT OR IGNORE INTO student_admin_message_replies(id,message_id,sender_id,sender_role,body,created) SELECT 'legacy:'||id,id,replied_by,'admin',reply,COALESCE(replied_at,created) FROM student_admin_messages WHERE reply IS NOT NULL AND TRIM(reply)<>'';");
 
  const superAdmin=s=>s?.user.role==='admin',manager=s=>['admin','staff'].includes(s?.user.role),requireSuper=s=>{if(!superAdmin(s))fail(403,'هذه العملية للإدارة الرئيسية فقط.')},staff=id=>get('SELECT * FROM staff_accounts WHERE user_id=?',id),rights=s=>s?.user.role==='staff'?JSON.parse(staff(s.user.id)?.permissions||'{}'):{};
  const allowed=s=>superAdmin(s)?content().courses.map(c=>c.id):s?.user.role==='staff'&&staff(s.user.id)?.enabled?[...new Set([...(rights(s).courseIds||[]),...all('SELECT course_id FROM course_owners WHERE user_id=?',s.user.id).map(r=>r.course_id)])].filter(id=>content().courses.some(c=>c.id===id)):[];
@@ -55,12 +56,12 @@ export function installPermissions({database,content,state,openSession,cookie,pa
    const page=Number(new URL(request.url).searchParams.get('page')||1);
    if(!Number.isSafeInteger(page)||page<1||page>100000)fail(400,'رقم الصفحة غير صالح.');
    const total=get('SELECT COUNT(*) count FROM student_admin_messages').count;
-   return json({messages:all('SELECT m.id,m.student_id studentId,u.name studentName,u.email studentEmail,m.title,m.message,m.created,m.read_at readAt,m.attachment,m.reply,m.replied_at repliedAt FROM student_admin_messages m JOIN users u ON u.id=m.student_id ORDER BY m.created DESC,m.id DESC LIMIT 30 OFFSET ?', (page-1)*30),total,page,pages:Math.ceil(total/30),unread:get('SELECT COUNT(*) count FROM student_admin_messages WHERE read_at IS NULL').count});
+   const messages=all('SELECT m.id,m.student_id studentId,u.name studentName,u.email studentEmail,m.title,m.message,m.created,m.read_at readAt,m.attachment,m.reply,m.replied_at repliedAt FROM student_admin_messages m JOIN users u ON u.id=m.student_id ORDER BY m.created DESC,m.id DESC LIMIT 30 OFFSET ?', (page-1)*30).map(m=>({...m,replies:all('SELECT id,sender_id senderId,sender_role senderRole,body,created FROM student_admin_message_replies WHERE message_id=? ORDER BY created,id',m.id)}));return json({messages,total,page,pages:Math.ceil(total/30),unread:get('SELECT COUNT(*) count FROM student_admin_messages WHERE read_at IS NULL').count});
   }
   if(path==='/api/student/admin-messages'){
    if(method!=='GET')fail(405,'طريقة غير مدعومة.');
    if(session?.user.role!=='student')fail(401,'سجّل الدخول بحساب طالب لعرض رسائلك.');
-   return json({messages:all('SELECT id,title,message,created,attachment,reply,replied_at repliedAt FROM student_admin_messages WHERE student_id=? ORDER BY created DESC,id DESC LIMIT 50',session.user.id)});
+   const messages=all('SELECT id,title,message,created,attachment,reply,replied_at repliedAt FROM student_admin_messages WHERE student_id=? ORDER BY created DESC,id DESC LIMIT 50',session.user.id).map(m=>({...m,replies:all('SELECT id,sender_id senderId,sender_role senderRole,body,created FROM student_admin_message_replies WHERE message_id=? ORDER BY created,id',m.id)}));return json({messages});
   }
   if(path==='/api/admin/student-message-reply'){
    requireSuper(session);
@@ -74,9 +75,22 @@ export function installPermissions({database,content,state,openSession,cookie,pa
    }
    if(!item)fail(404,'تعذر مطابقة الرسالة الواردة. حدّث صندوق الرسائل ثم أعد المحاولة.');
    const reply=body.reply.trim(),repliedAt=Date.now();
+   run('INSERT INTO student_admin_message_replies(id,message_id,sender_id,sender_role,body,created) VALUES (?,?,?,?,?,?)',randomUUID(),item.id,session.user.id,'admin',reply,repliedAt);
    run('UPDATE student_admin_messages SET reply=?,replied_at=?,replied_by=? WHERE id=?',reply,repliedAt,session.user.id,item.id);
    run('INSERT INTO notifications(recipient_id,event_key,kind,entity_id,title,message,created) VALUES (?,?,?,?,?,?,?)',item.student_id,'student-admin-reply:'+item.id+':'+repliedAt,'student-admin-reply',item.id,'رد إدارة الأكاديمية: '+item.title,reply,repliedAt);
    return json({ok:true,repliedAt,messageId:item.id});
+  }
+  if(path==='/api/student/admin-message-reply'){
+   if(method!=='POST')fail(405,'طريقة غير مدعومة.');
+   if(session?.user.role!=='student')fail(401,'سجّل الدخول بحساب طالب للرد.');
+   const id=typeof body.id==='string'?body.id.trim():'',reply=typeof body.reply==='string'?body.reply.trim():'';
+   if(!id||id.length>100)fail(400,'حدد المراسلة.');
+   if(!reply||reply.length>4000)fail(400,'اكتب الرد بحد أقصى 4000 حرف.');
+   const item=get('SELECT id,title FROM student_admin_messages WHERE id=? AND student_id=?',id,session.user.id);
+   if(!item)fail(404,'المراسلة غير موجودة في حسابك.');
+   const created=Date.now();run('INSERT INTO student_admin_message_replies(id,message_id,sender_id,sender_role,body,created) VALUES (?,?,?,?,?,?)',randomUUID(),id,session.user.id,'student',reply,created);
+   for(const admin of all("SELECT id FROM users WHERE role='admin'"))run('INSERT INTO notifications(recipient_id,event_key,kind,entity_id,title,message,created) VALUES (?,?,?,?,?,?,?)',admin.id,'student-admin-followup:'+id+':'+created,'student-admin-reply',id,'رد جديد من طالب على: '+item.title,reply,created);
+   return json({ok:true,created});
   }
   if(path==='/api/admin/student-message-read'){
    requireSuper(session);
