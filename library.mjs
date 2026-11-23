@@ -57,6 +57,7 @@ export function installLibrary({database,requireStudent,requireAdmin,rate}){
    const id=path.split('/').at(-1);bookExists(id);const b=get('SELECT bytes,file_name,size FROM library_books WHERE id=?',id);
    return new Response(b.bytes,{headers:{'content-type':'application/pdf','content-length':String(b.size),'content-disposition':'inline; filename="library-book.pdf"','cache-control':'private, no-store','x-content-type-options':'nosniff','accept-ranges':'bytes'}});
   }
+  if(method==='GET'&&path==='/api/library/student-notes'){return json({notes:all('SELECT n.id,n.book_id bookId,b.title,b.author,n.page,n.body,n.created,n.updated FROM library_notes n JOIN library_books b ON b.id=n.book_id WHERE n.user_id=? ORDER BY b.title,n.page,n.updated DESC',uid)});}
   if(method==='GET'&&path==='/api/library/student-data'){
    const bookId=clean(url.searchParams.get('bookId'),80);bookExists(bookId);
    return json({bookmarks:all('SELECT id,book_id bookId,page,label,created FROM library_bookmarks WHERE user_id=? AND book_id=? ORDER BY page,created',uid,bookId),notes:all('SELECT id,book_id bookId,page,body,created,updated FROM library_notes WHERE user_id=? AND book_id=? ORDER BY updated DESC',uid,bookId),progress:get('SELECT page,zoom,theme,updated FROM library_progress WHERE user_id=? AND book_id=?',uid,bookId)||{page:1,zoom:1,theme:'paper'}});
