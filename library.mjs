@@ -1,6 +1,20 @@
+function makeDemoPdf(){
+ const stream='BT /F1 16 Tf 50 760 Td (Academic demo preview - read the Arabic sample in the academy reader.) Tj ET';
+ const objects=[
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  '<< /Length '+Buffer.byteLength(stream)+' >>\nstream\n'+stream+'\nendstream'
+ ];
+ let pdf='%PDF-1.4\n',offsets=[0];
+ for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(pdf));pdf+=(i+1)+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const xref=Buffer.byteLength(pdf);pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+ return Buffer.from(pdf,'binary');
+}
 import {randomUUID} from 'node:crypto';
 
-export function installLibrary({database,requireStudent,requireAdmin,rate}){
+export function installLibrary({database,requireStudent,requireAdmin,rate,demo=false}){
  const get=(sql,...a)=>database.prepare(sql).get(...a),all=(sql,...a)=>database.prepare(sql).all(...a),run=(sql,...a)=>database.prepare(sql).run(...a);
  const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
  const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
@@ -8,7 +22,7 @@ export function installLibrary({database,requireStudent,requireAdmin,rate}){
  const norm=s=>String(s||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
  database.exec(`
  CREATE TABLE IF NOT EXISTS library_categories(id TEXT PRIMARY KEY,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',sort_order INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS library_books(id TEXT PRIMARY KEY,category_id TEXT NOT NULL REFERENCES library_categories(id) ON DELETE CASCADE,title TEXT NOT NULL,author TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',file_name TEXT NOT NULL,mime TEXT NOT NULL DEFAULT 'application/pdf',size INTEGER NOT NULL,bytes BLOB NOT NULL,active INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS library_books(id TEXT PRIMARY KEY,category_id TEXT NOT NULL REFERENCES library_categories(id) ON DELETE CASCADE,title TEXT NOT NULL,author TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',file_name TEXT NOT NULL,mime TEXT NOT NULL DEFAULT 'application/pdf',size INTEGER NOT NULL,bytes BLOB NOT NULL,active INTEGER NOT NULL DEFAULT 1,demo INTEGER NOT NULL DEFAULT 0,demo_text TEXT NOT NULL DEFAULT '',created INTEGER NOT NULL,updated INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS idx_library_books_category ON library_books(category_id,active,created);
  CREATE TABLE IF NOT EXISTS library_pages(book_id TEXT NOT NULL REFERENCES library_books(id) ON DELETE CASCADE,page INTEGER NOT NULL,text TEXT NOT NULL,normalized TEXT NOT NULL,PRIMARY KEY(book_id,page));
  CREATE TABLE IF NOT EXISTS library_terms(term TEXT NOT NULL,book_id TEXT NOT NULL,page INTEGER NOT NULL,PRIMARY KEY(term,book_id,page));
@@ -20,7 +34,25 @@ export function installLibrary({database,requireStudent,requireAdmin,rate}){
  CREATE INDEX IF NOT EXISTS idx_library_notes_user ON library_notes(user_id,book_id,updated);
  CREATE TABLE IF NOT EXISTS library_progress(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,book_id TEXT NOT NULL REFERENCES library_books(id) ON DELETE CASCADE,page INTEGER NOT NULL DEFAULT 1,zoom REAL NOT NULL DEFAULT 1,theme TEXT NOT NULL DEFAULT 'paper',updated INTEGER NOT NULL,PRIMARY KEY(user_id,book_id));
  `);
- function bookExists(id){const b=get('SELECT id FROM library_books WHERE id=? AND active=1',id);if(!b)fail(404,'الكتاب غير موجود أو غير منشور.');return b}
+ if(!database.prepare('PRAGMA table_info(library_books)').all().some(c=>c.name==='demo'))database.exec('ALTER TABLE library_books ADD COLUMN demo INTEGER NOT NULL DEFAULT 0');
+ if(!database.prepare('PRAGMA table_info(library_books)').all().some(c=>c.name==='demo_text'))database.exec("ALTER TABLE library_books ADD COLUMN demo_text TEXT NOT NULL DEFAULT ''");
+ if(demo){
+  const samples=[
+   {categoryId:'00000000-0000-4000-8000-000000000001',bookId:'00000000-0000-4000-8000-000000000101',category:'الفقه المالكي',title:'مدخل تجريبي إلى الفقه المالكي',file:'fiqh-maliki-demo.pdf',description:'نموذج تجريبي أصلي يعرّف بطريقة دراسة المسائل الفقهية في المذهب المالكي. ليس كتاباً تراثياً ولا فتوى.',text:'يعرض هذا النموذج معنى الفقه المالكي وطريقة تنظيم المسائل الفقهية. يبدأ الدارس بتصور المسألة ثم تحرير محل النزاع ثم معرفة الحكم ودليله ومراعاة شروطه واستثناءاته. في مسائل الطهارة يحدد الطالب نوع الماء وصفة التغير وسببه ثم يرجع إلى كتب المذهب وشروحها. أسئلة للمراجعة: ما المقصود بتحرير محل النزاع؟ ولماذا يجب التمييز بين الحكم وشروطه وموانعه؟'},
+   {categoryId:'00000000-0000-4000-8000-000000000002',bookId:'00000000-0000-4000-8000-000000000102',category:'أصول الفقه',title:'مبادئ أولية في أصول الفقه',file:'usul-fiqh-demo.pdf',description:'نموذج تجريبي أصلي في الأدلة الإجمالية وطرق الاستدلال ومناهج البحث الأصولي.',text:'أصول الفقه علم يبحث في الأدلة الإجمالية وطرق الاستفادة منها وحال المستفيد. ينبغي التمييز بين الدليل وطريقة الاستدلال وبين دلالة اللفظ ودرجة ثبوته. يبدأ البحث بتحديد الواقعة ثم جمع الأدلة ثم دراسة الثبوت والدلالة ثم النظر في الجمع والترجيح عند الحاجة مع توثيق النقول. تدريب: حدد نوع دلالة نص مختار وابحث عما يخصصه أو يقيده.'},
+   {categoryId:'00000000-0000-4000-8000-000000000003',bookId:'00000000-0000-4000-8000-000000000103',category:'الحديث النبوي',title:'مبادئ في دراسة الحديث النبوي',file:'hadith-study-demo.pdf',description:'نموذج تجريبي للتدريب على مصطلحات الحديث والتخريج والتوثيق دون أحكام حديثية.',text:'يدرس علم مصطلح الحديث أحوال السند والمتن من حيث القبول والرد. التخريج هو الدلالة على موضع الحديث في مصادره الأصلية مع ذكر بيانات المصدر. لا يكفي العثور على نص متداول للحكم عليه؛ ينبغي جمع الطرق ومقارنة الألفاظ ومراجعة كلام أهل الاختصاص والتفريق بين الحكم على الإسناد والحكم على الحديث بمجموع طرقه. هذا النموذج لا يصدر أحكاماً على صحة أحاديث بعينها.'},
+   {categoryId:'00000000-0000-4000-8000-000000000004',bookId:'00000000-0000-4000-8000-000000000104',category:'القواعد الفقهية',title:'مدخل إلى القواعد الفقهية',file:'qawaid-fiqhiyya-demo.pdf',description:'نموذج تجريبي أصلي للتعريف بالقواعد الفقهية ومناهج دراسة تطبيقاتها واستثناءاتها.',text:'القاعدة الفقهية صياغة كلية أو أغلبية تندرج تحتها مسائل فقهية متعددة. تدرس القاعدة بتحرير ألفاظها وبيان معناها ومستندها ومجال تطبيقها ثم جمع أمثلة الفروع وما يخرج عنها. لا يصح تطبيق القاعدة بمجرد التشابه اللفظي بل يجب التحقق من تحقق مناطها وعدم وجود نص خاص أو مانع أو استثناء معتبر. نشاط: اختر قاعدة واذكر مثالين لتطبيقها ومثالاً لا تدخل فيه مع التعليل.'}
+  ];
+  for(let i=0;i<samples.length;i++){
+   const s=samples[i],now=Date.now(),bytes=makeDemoPdf();
+   run('INSERT OR IGNORE INTO library_categories(id,title,description,sort_order,created) VALUES (?,?,?,?,?)',s.categoryId,s.category,'قسم يضم مادة تجريبية للعرض.',i+1,now);
+   run('INSERT OR IGNORE INTO library_books(id,category_id,title,author,description,file_name,mime,size,bytes,active,demo,demo_text,created,updated) VALUES (?,?,?,?,?,?,?,?,?,1,1,?,?,?)',s.bookId,s.categoryId,s.title,'إعداد تجريبي — أكاديمية الفقه المالكي',s.description,s.file,'application/pdf',bytes.length,bytes,s.text,now,now);
+   const normalized=norm(s.title+' '+s.text);
+   run('INSERT OR IGNORE INTO library_pages(book_id,page,text,normalized) VALUES (?,?,?,?)',s.bookId,1,s.title+'\n'+s.text,normalized);
+   for(const term of new Set(normalized.split(/[^\\p{L}\\p{N}]+/u).filter(x=>x.length>1)))run('INSERT OR IGNORE INTO library_terms(term,book_id,page) VALUES (?,?,1)',term,s.bookId);
+  }
+ }
+  function bookExists(id){const b=get('SELECT id FROM library_books WHERE id=? AND active=1',id);if(!b)fail(404,'الكتاب غير موجود أو غير منشور.');return b}
  function handle({request,path,method,session,url}){
   if(!path.startsWith('/api/library')&&!path.startsWith('/api/admin/library'))return null;
   if(!session)fail(401,'سجّل الدخول أولاً.');
@@ -30,7 +62,7 @@ export function installLibrary({database,requireStudent,requireAdmin,rate}){
   if(method!=='GET'){if(request.headers.get('x-csrf-token')!==session.csrf)fail(403,'انتهت صلاحية الجلسة. أعد تحميل الصفحة.');const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)fail(403,'مصدر الطلب غير مسموح.');}
   if(method==='GET'&&path==='/api/library/catalog'){
    const categories=all('SELECT id,title,description,sort_order sortOrder FROM library_categories ORDER BY sort_order,title');
-   const books=all('SELECT b.id,b.category_id categoryId,c.title category,b.title,b.author,b.description,b.file_name fileName,b.size,b.created, (SELECT COUNT(*) FROM library_pages p WHERE p.book_id=b.id) indexedPages FROM library_books b JOIN library_categories c ON c.id=b.category_id WHERE b.active=1 ORDER BY b.created DESC');
+   const books=all('SELECT b.id,b.category_id categoryId,c.title category,b.title,b.author,b.description,b.file_name fileName,b.size,b.created,b.demo isDemo,b.demo_text demoText, (SELECT COUNT(*) FROM library_pages p WHERE p.book_id=b.id) indexedPages FROM library_books b JOIN library_categories c ON c.id=b.category_id WHERE b.active=1 ORDER BY b.created DESC');
    return json({categories,books});
   }
   if(method==='POST'&&path==='/api/admin/library/category'){

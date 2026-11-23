@@ -86,7 +86,7 @@ export function createAcademy({databasePath='data/academy.sqlite',adminPassword,
   const accounts=installAccounts({database,state,openSession,cookie,passwordHash,passwordMatches,hash,rate});
   const notificationCenter=installNotifications({database});
   const access=installPermissions({database,content,state,openSession,cookie,passwordHash,passwordMatches,rate});
-  const library=installLibrary({database,requireStudent,requireAdmin,rate});
+  const library=installLibrary({database,requireStudent,requireAdmin,rate,demo:seed===undefined&&displayDemo});
   // Curated content is applied only to the normal deployment seed, never to test/custom seeds.
   if(seed===undefined&&displayDemo){
     const logo=readFileSync(new URL('./public/assets/logo.jpg',import.meta.url)).toString('base64');

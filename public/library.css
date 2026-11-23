@@ -2,3 +2,7 @@
 
 /* Keep the library administration entry visible and distinct in the admin sidebar. */
 .sidebar .library-admin-nav{display:block!important;background:#c9a434!important;color:#173b38!important;border:1px solid #e6d18b!important;border-radius:8px!important;font-weight:700!important;text-align:center!important;padding:12px!important;margin-top:10px!important;white-space:nowrap!important}.sidebar .library-admin-nav:hover,.sidebar .library-admin-nav:focus-visible{background:#e3c466!important;outline:2px solid #fff!important;outline-offset:2px!important}
+
+.library-demo-label{display:inline-flex;align-items:center;margin:4px 0 8px;padding:4px 10px;border:1px solid #c6a34c;border-radius:999px;background:#fbf5df;color:#765b19;font-size:12px;font-weight:700}.library-book-card .library-demo-label{width:max-content}
+
+.library-demo-reader{flex:1;min-width:0;min-height:620px;padding:clamp(20px,4vw,52px);background:#fffdf7;color:#243b36;border:1px solid #e6dfce;border-radius:12px;line-height:2.1;overflow:auto}.library-demo-reader h2{color:#1d5147;margin:20px 0}.library-demo-reader p{white-space:pre-wrap;font-size:17px;line-height:2.2}.library-demo-reader .hint{margin-top:28px;padding-top:16px;border-top:1px solid #e5dcc7;font-size:13px;color:#777}
