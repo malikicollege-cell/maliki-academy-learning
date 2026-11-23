@@ -14,14 +14,13 @@ test('academic library: admin upload, student PDF access, private notes/bookmark
   assert.equal((await guest('/library/book/'+upload.body.id,{method:'GET'})).status,401);
   const index=await admin('/admin/library/index',{data:{bookId:upload.body.id,pages:[{page:1,text:'قال الإمام مالك رحمه الله في المدونة رواية سحنون'}]}});assert.equal(index.status,200);
   const search=await student('/library/search?q=الامام+مالك',{method:'GET'});assert.equal(search.status,200);assert.equal(search.body.results.length,1);
-  const mark=await student('/library/bookmark',{data:{bookId:upload.body.id,page:1,label:'موضع مهم'}});assert.equal(mark.status,200);
-  const note=await student('/library/note',{data:{bookId:upload.body.id,page:1,body:'ملاحظة علمية خاصة'}});assert.equal(note.status,200);
+  const mark=await student('/library/bookmark',{data:{bookId:upload.body.id,page:1,label:'موضع مهم'}});assert.equal(mark.status,200);for(let page=2;page<=5;page++)assert.equal((await student('/library/bookmark',{data:{bookId:upload.body.id,page,label:'موضع '+page}})).status,200);assert.equal((await student('/library/bookmark',{data:{bookId:upload.body.id,page:6,label:'علامة سادسة'}})).status,409);assert.equal((await student('/library/bookmark',{method:'PUT',data:{id:mark.body.id,page:3,label:'موضع معدل'}})).status,200);
+  const note=await student('/library/note',{data:{bookId:upload.body.id,page:1,body:'فائدة علمية خاصة للرجوع إليها'}});assert.equal(note.status,200);
   assert.equal((await student('/library/progress',{data:{bookId:upload.body.id,page:2,zoom:1.2,theme:'sepia'}})).status,200);
-  const personal=await student('/library/student-data?bookId='+upload.body.id,{method:'GET'});assert.equal(personal.body.bookmarks.length,1);assert.equal(personal.body.notes.length,1);assert.equal(personal.body.progress.page,2);
+  const personal=await student('/library/student-data?bookId='+upload.body.id,{method:'GET'});assert.equal(personal.body.bookmarks.length,5);assert.equal(personal.body.bookmarks.find(x=>x.id===mark.body.id).page,3);assert.equal(personal.body.bookmarks.find(x=>x.id===mark.body.id).label,'موضع معدل');assert.equal(personal.body.notes.length,1);assert.equal(personal.body.progress.page,2);
   await other('/register',{data:{name:'طالب آخر محمد عبدالله صالح',email:'lib2@example.invalid',password:'Library-Student-Password'}});
   const isolated=await other('/library/student-data?bookId='+upload.body.id,{method:'GET'});assert.equal(isolated.body.bookmarks.length,0);assert.equal(isolated.body.notes.length,0);
-  assert.equal((await student('/library/note',{method:'PUT',data:{id:note.body.id,body:'تعديل غير مصرح به'}})).status,200);
-  assert.equal((await student('/library/note',{method:'DELETE',data:{id:note.body.id}})).status,200);
+  assert.equal((await student('/library/note',{method:'PUT',data:{id:note.body.id,body:'فائدة معدلة',page:2}})).status,200);const edited=await student('/library/student-data?bookId='+upload.body.id,{method:'GET'});assert.equal(edited.body.notes[0].body,'فائدة معدلة');assert.equal(edited.body.notes[0].page,2);assert.equal((await student('/library/note',{method:'DELETE',data:{id:note.body.id}})).status,200);assert.equal((await student('/library/bookmark',{method:'DELETE',data:{id:mark.body.id}})).status,200);
  }finally{app.close();for(const name of ['library.sqlite','library.sqlite-wal','library.sqlite-shm'])try{unlinkSync(join(root,name))}catch{}rmdirSync(root);}
 });
 

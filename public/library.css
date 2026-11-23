@@ -6,3 +6,6 @@
 .library-demo-label{display:inline-flex;align-items:center;margin:4px 0 8px;padding:4px 10px;border:1px solid #c6a34c;border-radius:999px;background:#fbf5df;color:#765b19;font-size:12px;font-weight:700}.library-book-card .library-demo-label{width:max-content}
 
 .library-demo-reader{flex:1;min-width:0;min-height:620px;padding:clamp(20px,4vw,52px);background:#fffdf7;color:#243b36;border:1px solid #e6dfce;border-radius:12px;line-height:2.1;overflow:auto}.library-demo-reader h2{color:#1d5147;margin:20px 0}.library-demo-reader p{white-space:pre-wrap;font-size:17px;line-height:2.2}.library-demo-reader .hint{margin-top:28px;padding-top:16px;border-top:1px solid #e5dcc7;font-size:13px;color:#777}
+
+/* Student-owned research notes and editable, capped bookmarks. */
+.library-note-page-label{display:flex;align-items:center;gap:10px;margin:8px 0;color:var(--muted,#667)}.library-note-page-label input{width:92px;max-width:110px}.library-note-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.library-personal-item{flex-wrap:wrap}.library-personal-item button.plain{flex:0 0 auto;padding:5px 8px}.library-personal-item>button:first-child{min-width:0;overflow-wrap:anywhere}.library-toolbar button:disabled{opacity:.45;cursor:not-allowed}
