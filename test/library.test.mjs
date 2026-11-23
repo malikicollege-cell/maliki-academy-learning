@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {createAcademy} from './helpers.mjs';
+import test from 'node:test';import {spawnSync} from 'node:child_process';import assert from 'node:assert/strict';import {mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {createAcademy} from './helpers.mjs';
 test('academic library: admin upload, student PDF access, private notes/bookmarks/progress and indexed Arabic search',async()=>{
  const root=mkdtempSync(join(tmpdir(),'maliki-library-')),file=join(root,'library.sqlite'),origin='https://library.example';let app=createAcademy({databasePath:file,adminPassword:'Library-Admin-Password',publicUrl:origin});
  function client(){let cookie='',csrf='';return async(path,{method='POST',data,form,raw,headers={}}={})=>{const h={origin,cookie,'x-csrf-token':csrf,...headers};if(form){ }else if(raw){h['content-type']='application/pdf'}else h['content-type']='application/json';const body=form||raw||(data===undefined?undefined:JSON.stringify(data));const response=await app.handle(new Request(origin+'/api'+path,{method,headers:h,...(body===undefined?{}:{body})}));if(response.headers.get('set-cookie'))cookie=response.headers.get('set-cookie').split(';')[0];const type=response.headers.get('content-type')||'';if(type.includes('application/pdf'))return {status:response.status,bytes:Buffer.from(await response.arrayBuffer())};const result=await response.json();if(result.csrf)csrf=result.csrf;return {status:response.status,body:result};}}
@@ -24,3 +24,5 @@ test('academic library: admin upload, student PDF access, private notes/bookmark
   assert.equal((await student('/library/note',{method:'DELETE',data:{id:note.body.id}})).status,200);
  }finally{app.close();for(const name of ['library.sqlite','library.sqlite-wal','library.sqlite-shm'])try{unlinkSync(join(root,name))}catch{}rmdirSync(root);}
 });
+
+test('library browser scripts are valid JavaScript',()=>{for(const file of ['public/app.js','public/library.js']){const result=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});assert.equal(result.status,0,result.stderr||result.stdout)}});
