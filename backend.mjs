@@ -3,6 +3,7 @@ import {installPermissions} from './permissions.mjs';
 import {installNotifications} from './notifications.mjs';
 import {installAccounts} from './accounts.mjs';
 import {installDisplayDemo} from './display-demo.mjs';
+import {installLibrary} from './library.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash, randomInt } from 'node:crypto';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -85,6 +86,7 @@ export function createAcademy({databasePath='data/academy.sqlite',adminPassword,
   const accounts=installAccounts({database,state,openSession,cookie,passwordHash,passwordMatches,hash,rate});
   const notificationCenter=installNotifications({database});
   const access=installPermissions({database,content,state,openSession,cookie,passwordHash,passwordMatches,rate});
+  const library=installLibrary({database,requireStudent,requireAdmin,rate});
   // Curated content is applied only to the normal deployment seed, never to test/custom seeds.
   if(seed===undefined&&displayDemo){
     const logo=readFileSync(new URL('./public/assets/logo.jpg',import.meta.url)).toString('base64');
@@ -94,6 +96,7 @@ export function createAcademy({databasePath='data/academy.sqlite',adminPassword,
     const url=new URL(request.url),path=url.pathname,method=request.method,session=sessionOf(request),ip=request.headers.get('x-academy-client-ip')||'local';
     if(!path.startsWith('/api/'))return json({error:'غير موجود'},404);
     rate('all:'+ip,300,60000);
+    const libraryResponse=await library.handle({request,path,method,session,url});if(libraryResponse)return libraryResponse;
     if(method==='GET'&&path==='/api/admin/course-report'){
       access.requireManager(session);const c=content().courses.find(c=>c.id===Number(url.searchParams.get('courseId')));if(!c)fail(404,'الدورة غير موجودة.');access.requireCourse(session,c.id);
       const students=rows('SELECT u.id,u.name,u.email FROM progress p JOIN users u ON u.id=p.user_id WHERE p.course_id=? ORDER BY u.name',c.id).map(u=>{const exams=rows('SELECT result,expires,submitted,completed_at FROM exams WHERE user_id=? AND course_id=? AND lesson_uid IS NULL ORDER BY COALESCE(completed_at,expires) DESC',u.id,c.id).filter(e=>e.submitted||e.expires+5000<Date.now()),last=exams[0],result=last?(last.submitted?parse(last.result):{score:0,passed:false}):null,cert=query('SELECT data FROM certificates WHERE user_id=? AND course_id=? AND is_test=0',u.id,c.id),certificate=cert?parse(cert.data):null,score=certificate?.score??result?.score??null,passed=!!certificate||!!result?.passed;return {id:u.id,name:u.name,email:u.email,score,grade:score===null?'لم يتقدم للشامل':reportGrade(score),status:passed?'ناجح':result?'راسب':'لم يتقدم للشامل',attempts:exams.length,certificateId:certificate?.id||'',lastAttemptAt:last?(last.completed_at||last.expires):null}});
