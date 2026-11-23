@@ -5,11 +5,11 @@ function makeDemoPdf(){
   '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
   '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-  '<< /Length '+Buffer.byteLength(stream)+' >>\\nstream\\n'+stream+'\\nendstream'
+  '<< /Length '+Buffer.byteLength(stream)+' >>\nstream\n'+stream+'\nendstream'
  ];
- let pdf='%PDF-1.4\\n',offsets=[0];
- for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(pdf));pdf+=(i+1)+' 0 obj\\n'+objects[i]+'\\nendobj\\n'}
- const xref=Buffer.byteLength(pdf);pdf+='xref\\n0 6\\n0000000000 65535 f \\n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \\n').join('')+'trailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF';
+ let pdf='%PDF-1.4\n',offsets=[0];
+ for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(pdf));pdf+=(i+1)+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const xref=Buffer.byteLength(pdf);pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
  return Buffer.from(pdf,'binary');
 }
 import {randomUUID} from 'node:crypto';
@@ -35,6 +35,7 @@ export function installLibrary({database,requireStudent,requireAdmin,rate,demo=f
  CREATE TABLE IF NOT EXISTS library_progress(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,book_id TEXT NOT NULL REFERENCES library_books(id) ON DELETE CASCADE,page INTEGER NOT NULL DEFAULT 1,zoom REAL NOT NULL DEFAULT 1,theme TEXT NOT NULL DEFAULT 'paper',updated INTEGER NOT NULL,PRIMARY KEY(user_id,book_id));
  `);
  if(!database.prepare('PRAGMA table_info(library_books)').all().some(c=>c.name==='demo'))database.exec('ALTER TABLE library_books ADD COLUMN demo INTEGER NOT NULL DEFAULT 0');
+ if(!database.prepare('PRAGMA table_info(library_books)').all().some(c=>c.name==='demo_text'))database.exec("ALTER TABLE library_books ADD COLUMN demo_text TEXT NOT NULL DEFAULT ''");
  if(demo){
   const samples=[
    {categoryId:'00000000-0000-4000-8000-000000000001',bookId:'00000000-0000-4000-8000-000000000101',category:'الفقه المالكي',title:'مدخل تجريبي إلى الفقه المالكي',file:'fiqh-maliki-demo.pdf',description:'نموذج تجريبي أصلي يعرّف بطريقة دراسة المسائل الفقهية في المذهب المالكي. ليس كتاباً تراثياً ولا فتوى.',text:'يعرض هذا النموذج معنى الفقه المالكي وطريقة تنظيم المسائل الفقهية. يبدأ الدارس بتصور المسألة ثم تحرير محل النزاع ثم معرفة الحكم ودليله ومراعاة شروطه واستثناءاته. في مسائل الطهارة يحدد الطالب نوع الماء وصفة التغير وسببه ثم يرجع إلى كتب المذهب وشروحها. أسئلة للمراجعة: ما المقصود بتحرير محل النزاع؟ ولماذا يجب التمييز بين الحكم وشروطه وموانعه؟'},
@@ -47,7 +48,7 @@ export function installLibrary({database,requireStudent,requireAdmin,rate,demo=f
    run('INSERT OR IGNORE INTO library_categories(id,title,description,sort_order,created) VALUES (?,?,?,?,?)',s.categoryId,s.category,'قسم يضم مادة تجريبية للعرض.',i+1,now);
    run('INSERT OR IGNORE INTO library_books(id,category_id,title,author,description,file_name,mime,size,bytes,active,demo,demo_text,created,updated) VALUES (?,?,?,?,?,?,?,?,?,1,1,?,?,?)',s.bookId,s.categoryId,s.title,'إعداد تجريبي — أكاديمية الفقه المالكي',s.description,s.file,'application/pdf',bytes.length,bytes,s.text,now,now);
    const normalized=norm(s.title+' '+s.text);
-   run('INSERT OR IGNORE INTO library_pages(book_id,page,text,normalized) VALUES (?,?,?,?)',s.bookId,1,s.title+'\\n'+s.text,normalized);
+   run('INSERT OR IGNORE INTO library_pages(book_id,page,text,normalized) VALUES (?,?,?,?)',s.bookId,1,s.title+'\n'+s.text,normalized);
    for(const term of new Set(normalized.split(/[^\\p{L}\\p{N}]+/u).filter(x=>x.length>1)))run('INSERT OR IGNORE INTO library_terms(term,book_id,page) VALUES (?,?,1)',term,s.bookId);
   }
  }
