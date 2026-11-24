@@ -25,3 +25,5 @@ test('academic library: admin upload, student PDF access, private notes/bookmark
 });
 
 test('library browser scripts are valid JavaScript',()=>{for(const file of ['public/app.js','public/library.js']){const result=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});assert.equal(result.status,0,result.stderr||result.stdout)}});
+
+test('library reader includes an in-platform PDF canvas, selectable text layer, page index and study controls',async()=>{const {readFileSync}=await import('node:fs');const js=readFileSync(new URL('../public/library.js',import.meta.url),'utf8');const css=readFileSync(new URL('../public/library.css',import.meta.url),'utf8');for(const token of ['libraryPageCanvas','libraryTextLayer','libraryBuildThumbnails','libraryRenderPage','libraryCopySelection','libraryFullscreen','libraryReaderKeys'])assert.ok(js.includes(token),'missing reader feature '+token);for(const token of ['.library-page-sheet','.library-text-layer','.library-thumb','.library-page-edge'])assert.ok(css.includes(token),'missing reader style '+token)});
