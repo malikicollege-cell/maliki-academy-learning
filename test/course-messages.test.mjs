@@ -32,3 +32,30 @@ test('course messages target enrolled students and appear as private in-platform
   assert.equal((await student.call('/admin/course-message?courseId=1',undefined,{method:'GET'})).status,403);
  }finally{app.close()}
 });
+
+
+test('course messaging permission is enforced for staff on both recipient lookup and sending',async()=>{
+ const app=make();
+ try{
+  const admin=client(app,'permission-admin'),student=client(app,'permission-student'),staffDenied=client(app,'permission-staff-denied'),staffAllowed=client(app,'permission-staff-allowed');
+  assert.equal((await admin.call('/admin/login',{password:adminPassword})).status,200);
+  const studentId=(await register(student,'permission-student@example.invalid')).body.auth.id;
+  assert.equal((await student.call('/enroll',{courseId:1})).status,200);
+  const createStaff=async(c,name,messageStudents)=>{
+   const response=await admin.call('/admin/staff',{name,password:'Staff-Password-123',enabled:true,permissions:{createCourses:false,deleteOwnCourses:false,reviewArticles:false,messageStudents,courseIds:[1]}});
+   assert.equal(response.status,200);
+   const account=response.body.accounts.find(x=>x.name===name);
+   assert(account);
+   assert.equal((await c.call('/staff/login',{name,password:'Staff-Password-123'})).status,200);
+   return account.id;
+  };
+  await createStaff(staffDenied,'مدرس محروم',false);
+  await createStaff(staffAllowed,'مدرس مخول',true);
+  assert.equal((await staffDenied.call('/admin/course-message?courseId=1',undefined,{method:'GET'})).status,403);
+  const payload={courseId:1,requestId:'c1b2c3d4-1111-4222-8333-123456789abc',title:'تنبيه الدورة',message:'رسالة اختبار',recipientIds:[studentId]};
+  assert.equal((await staffDenied.call('/admin/course-message',payload)).status,403);
+  assert.equal((await staffAllowed.call('/admin/course-message?courseId=1',undefined,{method:'GET'})).status,200);
+  assert.equal((await staffAllowed.call('/admin/course-message',payload)).status,200);
+  assert.equal((await student.call('/notifications')).body.total,1);
+ }finally{app.close()}
+});

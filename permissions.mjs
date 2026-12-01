@@ -116,6 +116,8 @@ export function installPermissions({database,content,state,openSession,cookie,pa
   }
   if(path==='/api/admin/course-message'){
    if(method==='GET'){
+    requireManager(session);
+    if(session.user.role==='staff'&&!rights(session).messageStudents)fail(403,'صلاحية مراسلة الطلاب غير مفعلة لهذا الحساب.');
     const courseId=Number(new URL(request.url).searchParams.get('courseId'));
     if(!Number.isSafeInteger(courseId)||!content().courses.some(c=>c.id===courseId))fail(400,'اختر دورة صحيحة.');
     requireCourse(session,courseId);
@@ -124,6 +126,7 @@ export function installPermissions({database,content,state,openSession,cookie,pa
     return json({courseId,courseTitle:course.title,students});
    }
    requireManager(session);
+   if(session.user.role==='staff'&&!rights(session).messageStudents)fail(403,'صلاحية مراسلة الطلاب غير مفعلة لهذا الحساب.');
    if(method!=='POST')fail(405,'طريقة غير مدعومة.');
    const courseId=Number(body.courseId);
    if(!Number.isSafeInteger(courseId)||!content().courses.some(c=>c.id===courseId))fail(400,'اختر دورة صحيحة.');
