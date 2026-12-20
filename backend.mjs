@@ -23,7 +23,7 @@ const text=(v,max=100000)=>String(v??'').slice(0,max);
 export function balancedQuestions(bank,count){const shuffle=items=>{const a=structuredClone(items);for(let i=a.length-1;i>0;i--){const j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};const buckets=shuffle(['mcq','tf']).map(type=>shuffle(bank.filter(q=>(q.type||'mcq')===type))),selected=[];while(selected.length<count&&buckets.some(b=>b.length))for(const bucket of buckets)if(bucket.length&&selected.length<count)selected.push(bucket.pop());return shuffle(selected)}
 const reportGrade=n=>n>=90?'امتياز':n>=80?'جيد جداً':n>=70?'جيد':n>=60?'متوسط':n>=50?'مقبول':'راسب';
 const csvCell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';
-export function createAcademy({databasePath='data/academy.sqlite',adminPassword,publicUrl='http://localhost:3000',seed,displayDemo=process.env.ACADEMY_DISPLAY_DEMO!=='0'&&!process.env.NODE_TEST_CONTEXT}={}) {
+export function createAcademy({databasePath='data/academy.sqlite',adminPassword,publicUrl='http://localhost:3000',seed,displayDemo=process.env.ACADEMY_DISPLAY_DEMO==='1'&&!process.env.NODE_TEST_CONTEXT}={}) {
   if(databasePath!==':memory:')mkdirSync(dirname(databasePath),{recursive:true});
   const database=new DatabaseSync(databasePath);
   database.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
